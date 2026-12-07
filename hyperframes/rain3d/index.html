@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=720, height=1280" />
+<script src="lib/gsap.js"></script>
+<script type="importmap">{ "imports": { "three": "./lib/three.js" } }</script>
+<style>
+  html, body { margin: 0; width: 720px; height: 1280px; overflow: hidden; background: #000; }
+  #root { width: 720px; height: 1280px; position: relative; overflow: hidden; }
+  #gl { position: absolute; inset: 0; width: 720px; height: 1280px; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .cap { position: absolute; left: 0; right: 0; top: 850px; height: 160px; display: flex; align-items: center;
+          justify-content: center; font-family: Inter, sans-serif; font-weight: 900; }
+  .cap span { display: inline-block; font-size: 74px; color: #ffe400; -webkit-text-stroke: 12px #000;
+               paint-order: stroke fill; letter-spacing: -0.01em; }
+  .cap.big span { font-size: 96px; }
+  .cap.final { top: 250px; }
+  .cap.final span { font-size: 104px; color: #fff; }
+</style>
+</head>
+<body>
+  <div id="root" data-composition-id="main" data-start="0" data-duration="23.336" data-width="720" data-height="1280" data-fps="24">
+    <canvas id="gl" width="720" height="1280"></canvas>
+    <div id="flash"></div>
+      <div id="w1" class="clip cap" data-start="0.250" data-duration="0.201" data-track-index="1"><span>In</span></div>
+      <div id="w2" class="clip cap" data-start="0.451" data-duration="0.302" data-track-index="1"><span>this</span></div>
+      <div id="w3" class="clip cap" data-start="0.753" data-duration="0.302" data-track-index="1"><span>town</span></div>
+      <div id="w4" class="clip cap" data-start="1.054" data-duration="0.352" data-track-index="1"><span>every</span></div>
+      <div id="w5" class="clip cap big" data-start="1.406" data-duration="0.251" data-track-index="1"><span>lie</span></div>
+      <div id="w6" class="clip cap" data-start="1.658" data-duration="0.352" data-track-index="1"><span>makes</span></div>
+      <div id="w7" class="clip cap" data-start="2.010" data-duration="0.201" data-track-index="1"><span>it</span></div>
+      <div id="w8" class="clip cap big" data-start="2.211" data-duration="0.482" data-track-index="1"><span>rain</span></div>
+      <div id="w9" class="clip cap" data-start="2.692" data-duration="0.236" data-track-index="1"><span>But</span></div>
+      <div id="w10" class="clip cap" data-start="2.928" data-duration="0.283" data-track-index="1"><span>only</span></div>
+      <div id="w11" class="clip cap" data-start="3.211" data-duration="0.189" data-track-index="1"><span>on</span></div>
+      <div id="w12" class="clip cap big" data-start="3.400" data-duration="0.416" data-track-index="1"><span>you</span></div>
+      <div id="w13" class="clip cap" data-start="3.816" data-duration="0.240" data-track-index="1"><span>Mom</span></div>
+      <div id="w14" class="clip cap" data-start="4.055" data-duration="0.287" data-track-index="1"><span>says</span></div>
+      <div id="w15" class="clip cap" data-start="4.343" data-duration="0.240" data-track-index="1"><span>she</span></div>
+      <div id="w16" class="clip cap big" data-start="4.582" data-duration="0.335" data-track-index="1"><span>loves</span></div>
+      <div id="w17" class="clip cap" data-start="4.917" data-duration="0.192" data-track-index="1"><span>my</span></div>
+      <div id="w18" class="clip cap" data-start="5.109" data-duration="0.611" data-track-index="1"><span>cooking</span></div>
+      <div id="w19" class="clip cap big" data-start="5.720" data-duration="0.582" data-track-index="1"><span>Rain</span></div>
+      <div id="w20" class="clip cap" data-start="6.302" data-duration="0.187" data-track-index="1"><span>My</span></div>
+      <div id="w21" class="clip cap" data-start="6.489" data-duration="0.420" data-track-index="1"><span>teacher</span></div>
+      <div id="w22" class="clip cap" data-start="6.909" data-duration="0.280" data-track-index="1"><span>says</span></div>
+      <div id="w23" class="clip cap" data-start="7.189" data-duration="0.233" data-track-index="1"><span>she</span></div>
+      <div id="w24" class="clip cap" data-start="7.423" data-duration="0.187" data-track-index="1"><span>is</span></div>
+      <div id="w25" class="clip cap" data-start="7.610" data-duration="0.233" data-track-index="1"><span>not</span></div>
+      <div id="w26" class="clip cap big" data-start="7.843" data-duration="0.507" data-track-index="1"><span>tired</span></div>
+      <div id="w27" class="clip cap big" data-start="8.350" data-duration="0.582" data-track-index="1"><span>Rain</span></div>
+      <div id="w28" class="clip cap" data-start="8.932" data-duration="0.239" data-track-index="1"><span>The</span></div>
+      <div id="w29" class="clip cap" data-start="9.171" data-duration="0.334" data-track-index="1"><span>mayor</span></div>
+      <div id="w30" class="clip cap" data-start="9.505" data-duration="0.287" data-track-index="1"><span>says</span></div>
+      <div id="w31" class="clip cap big" data-start="9.792" data-duration="0.334" data-track-index="1"><span>taxes</span></div>
+      <div id="w32" class="clip cap" data-start="10.126" data-duration="0.287" data-track-index="1"><span>will</span></div>
+      <div id="w33" class="clip cap" data-start="10.413" data-duration="0.191" data-track-index="1"><span>go</span></div>
+      <div id="w34" class="clip cap" data-start="10.604" data-duration="0.467" data-track-index="1"><span>down</span></div>
+      <div id="w35" class="clip cap big" data-start="11.071" data-duration="0.938" data-track-index="1"><span>Thunderstorm</span></div>
+      <div id="w36" class="clip cap" data-start="12.009" data-duration="0.177" data-track-index="1"><span>So</span></div>
+      <div id="w37" class="clip cap" data-start="12.186" data-duration="0.443" data-track-index="1"><span>everyone</span></div>
+      <div id="w38" class="clip cap" data-start="12.629" data-duration="0.399" data-track-index="1"><span>carries</span></div>
+      <div id="w39" class="clip cap" data-start="13.028" data-duration="0.177" data-track-index="1"><span>an</span></div>
+      <div id="w40" class="clip cap big" data-start="13.205" data-duration="0.623" data-track-index="1"><span>umbrella</span></div>
+      <div id="w41" class="clip cap" data-start="13.828" data-duration="0.558" data-track-index="1"><span>Except</span></div>
+      <div id="w42" class="clip cap big" data-start="14.386" data-duration="0.279" data-track-index="1"><span>me</span></div>
+      <div id="w43" class="clip cap" data-start="14.665" data-duration="0.209" data-track-index="1"><span>I</span></div>
+      <div id="w44" class="clip cap big" data-start="14.874" data-duration="0.488" data-track-index="1"><span>never</span></div>
+      <div id="w45" class="clip cap" data-start="15.362" data-duration="0.529" data-track-index="1"><span>lie</span></div>
+      <div id="w46" class="clip cap" data-start="15.890" data-duration="0.430" data-track-index="1"><span>Until</span></div>
+      <div id="w47" class="clip cap big" data-start="16.321" data-duration="0.610" data-track-index="1"><span>today</span></div>
+      <div id="w48" class="clip cap" data-start="16.931" data-duration="0.241" data-track-index="1"><span>Mom</span></div>
+      <div id="w49" class="clip cap" data-start="17.172" data-duration="0.338" data-track-index="1"><span>asked</span></div>
+      <div id="w50" class="clip cap" data-start="17.509" data-duration="0.241" data-track-index="1"><span>did</span></div>
+      <div id="w51" class="clip cap" data-start="17.750" data-duration="0.241" data-track-index="1"><span>you</span></div>
+      <div id="w52" class="clip cap" data-start="17.992" data-duration="0.241" data-track-index="1"><span>eat</span></div>
+      <div id="w53" class="clip cap" data-start="18.233" data-duration="0.241" data-track-index="1"><span>the</span></div>
+      <div id="w54" class="clip cap" data-start="18.474" data-duration="0.289" data-track-index="1"><span>last</span></div>
+      <div id="w55" class="clip cap big" data-start="18.763" data-duration="0.614" data-track-index="1"><span>cookie?</span></div>
+      <div id="w56" class="clip cap" data-start="19.377" data-duration="0.231" data-track-index="1"><span>I</span></div>
+      <div id="w57" class="clip cap" data-start="19.608" data-duration="0.539" data-track-index="1"><span>said</span></div>
+      <div id="w58" class="clip cap big" data-start="20.148" data-duration="0.488" data-track-index="1"><span>no</span></div>
+      <div id="w59" class="clip cap final" data-start="20.936" data-duration="2.300" data-track-index="1"><span>PART 2?</span></div>
+    <audio id="mix" class="clip" src="assets/mix.wav" data-start="0" data-duration="23.336" data-track-index="2"></audio>
+  </div>
+  <script>window.SEGS = [{"t0": 0.25, "dur": 2.4424943310657596, "sc": "town_rain"}, {"t0": 2.6924943310657596, "dur": 1.1230385487528345, "sc": "close_rain"}, {"t0": 3.815532879818594, "dur": 1.9047619047619047, "sc": "mom"}, {"t0": 5.720294784580499, "dur": 0.5819047619047619, "sc": "mom_rain"}, {"t0": 6.302199546485261, "dur": 2.047800453514739, "sc": "teacher"}, {"t0": 8.350000000000001, "dur": 0.5819047619047619, "sc": "teacher_rain"}, {"t0": 8.931904761904763, "dur": 2.1389569160997732, "sc": "mayor"}, {"t0": 11.070861678004537, "dur": 0.9378458049886622, "sc": "mayor_storm"}, {"t0": 12.008707482993199, "dur": 1.819659863945578, "sc": "umbrellas"}, {"t0": 13.828367346938776, "dur": 2.062108843537415, "sc": "hero"}, {"t0": 15.89047619047619, "dur": 1.04015873015873, "sc": "hero_dark"}, {"t0": 16.930634920634922, "dur": 2.4465986394557824, "sc": "mom_cookie"}, {"t0": 19.377233560090705, "dur": 1.2584126984126984, "sc": "hero_no"}, {"t0": 20.635646258503403, "dur": 2.6, "sc": "final"}];</script>
+  <script type="module" src="scene.js"></script>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+      tl.from("#w1 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 0.250);
+      tl.from("#w2 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 0.451);
+      tl.from("#w3 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 0.753);
+      tl.from("#w4 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 1.054);
+      tl.from("#w5 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 1.406);
+      tl.from("#w6 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 1.658);
+      tl.from("#w7 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 2.010);
+      tl.from("#w8 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 2.211);
+      tl.from("#w9 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 2.692);
+      tl.from("#w10 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 2.928);
+      tl.from("#w11 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 3.211);
+      tl.from("#w12 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 3.400);
+      tl.from("#w13 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 3.816);
+      tl.from("#w14 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 4.055);
+      tl.from("#w15 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 4.343);
+      tl.from("#w16 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 4.582);
+      tl.from("#w17 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 4.917);
+      tl.from("#w18 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 5.109);
+      tl.from("#w19 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 5.720);
+      tl.from("#w20 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 6.302);
+      tl.from("#w21 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 6.489);
+      tl.from("#w22 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 6.909);
+      tl.from("#w23 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 7.189);
+      tl.from("#w24 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 7.423);
+      tl.from("#w25 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 7.610);
+      tl.from("#w26 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 7.843);
+      tl.from("#w27 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 8.350);
+      tl.from("#w28 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 8.932);
+      tl.from("#w29 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 9.171);
+      tl.from("#w30 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 9.505);
+      tl.from("#w31 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 9.792);
+      tl.from("#w32 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 10.126);
+      tl.from("#w33 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 10.413);
+      tl.from("#w34 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 10.604);
+      tl.from("#w35 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 11.071);
+      tl.from("#w36 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 12.009);
+      tl.from("#w37 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 12.186);
+      tl.from("#w38 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 12.629);
+      tl.from("#w39 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 13.028);
+      tl.from("#w40 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 13.205);
+      tl.from("#w41 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 13.828);
+      tl.from("#w42 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 14.386);
+      tl.from("#w43 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 14.665);
+      tl.from("#w44 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 14.874);
+      tl.from("#w45 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 15.362);
+      tl.from("#w46 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 15.890);
+      tl.from("#w47 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 16.321);
+      tl.from("#w48 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 16.931);
+      tl.from("#w49 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 17.172);
+      tl.from("#w50 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 17.509);
+      tl.from("#w51 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 17.750);
+      tl.from("#w52 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 17.992);
+      tl.from("#w53 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 18.233);
+      tl.from("#w54 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 18.474);
+      tl.from("#w55 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 18.763);
+      tl.from("#w56 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 19.377);
+      tl.from("#w57 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 19.608);
+      tl.from("#w58 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 20.148);
+      tl.from("#w59 span", { scale: 1.28, duration: 0.09, ease: "back.out(3)" }, 20.936);
+    window.__timelines = window.__timelines || {};
+    window.__timelines["main"] = tl;
+  </script>
+</body>
+</html>
