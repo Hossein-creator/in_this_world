@@ -2,6 +2,13 @@
 // Koordinaten wie in Blender (Z oben): alles hängt in `W`, das um -90° um X gedreht ist.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "./lib/RoundedBoxGeometry.js";
+import { EffectComposer } from "./lib/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "./lib/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "./lib/jsm/postprocessing/UnrealBloomPass.js";
+import { GTAOPass } from "./lib/jsm/postprocessing/GTAOPass.js";
+import { ShaderPass } from "./lib/jsm/postprocessing/ShaderPass.js";
+import { OutputPass } from "./lib/jsm/postprocessing/OutputPass.js";
+import { RoomEnvironment } from "./lib/jsm/environments/RoomEnvironment.js";
 
 const SEGS = window.SEGS;
 const PI = Math.PI;
@@ -13,8 +20,13 @@ renderer.setPixelRatio(1);
 renderer.setSize(WIDTH, HEIGHT, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.NoToneMapping;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
 const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xb0c8e8, 40, 140);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
 const W = new THREE.Group(); W.rotation.x = -PI / 2; scene.add(W);
 const cam = new THREE.PerspectiveCamera(40, WIDTH / HEIGHT, 0.1, 600);
 const toThree = (v) => new THREE.Vector3(v[0], v[2], -v[1]);
@@ -34,9 +46,58 @@ function setSky(low, high) {
 
 const hemi = new THREE.HemisphereLight(0xffffff, 0x556644, 1.0); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 2.5); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
+sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
 Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 120 });
 scene.add(sun); scene.add(sun.target);
+const boltLight = new THREE.PointLight(0xc8d8ff, 0, 60, 1.2); scene.add(boltLight);
+
+// ---------------------------------------------------------------- Post-Processing
+const rt = new THREE.WebGLRenderTarget(WIDTH, HEIGHT, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(renderer, rt);
+composer.setPixelRatio(1); composer.setSize(WIDTH, HEIGHT);
+composer.addPass(new RenderPass(scene, cam));
+const gtao = new GTAOPass(scene, cam, WIDTH, HEIGHT);
+gtao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.5, thickness: 1.5, scale: 1.2, samples: 12 });
+gtao.blendIntensity = 0.85;
+composer.addPass(gtao);
+const bloom = new UnrealBloomPass(new THREE.Vector2(WIDTH / 2, HEIGHT / 2), 0.5, 0.55, 1.0);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, flash: { value: 0 }, whoosh: { value: 0 }, ca: { value: 0 },
+    sat: { value: 1.15 }, contrast: { value: 1.08 }, vig: { value: 0.35 }, tint: { value: new THREE.Vector3(1, 1, 1) } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float time, flash, whoosh, ca, sat, contrast, vig; uniform vec3 tint;
+    varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + time * 37.17) * 43758.5453); }
+    void main(){
+      vec2 c = vUv - 0.5;
+      vec3 col;
+      if (whoosh + ca > 0.002) {
+        col = vec3(0.0);
+        float k = ca * 0.012 + whoosh * 0.006;
+        for (int i = 0; i < 8; i++) {
+          float s = 1.0 - whoosh * 0.09 * float(i) / 7.0;
+          col.r += texture2D(tDiffuse, 0.5 + c * s * (1.0 + k)).r;
+          col.g += texture2D(tDiffuse, 0.5 + c * s).g;
+          col.b += texture2D(tDiffuse, 0.5 + c * s * (1.0 - k)).b;
+        }
+        col /= 8.0;
+      } else col = texture2D(tDiffuse, vUv).rgb;
+      float l = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(vec3(l), col, sat) * tint;
+      col = (col - 0.5) * contrast + 0.5;
+      col += flash * vec3(0.55, 0.6, 0.7);
+      float v = smoothstep(0.85, 0.25, length(c * vec2(0.85, 1.0)));
+      col *= mix(1.0 - vig, 1.0, v);
+      col += (hash(vUv * 731.0) - 0.5) * 0.045;
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }`,
+});
+composer.addPass(grade);
+// Wörter mit Betonung -> Kamera-"Punch"
+const PUNCH = [...document.querySelectorAll(".cap.big")].map((d) => +d.dataset.start);
 
 // ---------------------------------------------------------------- Helfer
 let seed = 3;
@@ -161,22 +222,27 @@ class Char {
 }
 
 // ---------------------------------------------------------------- Wolken, Regen, Blitz
-const dropMat = mat([140, 190, 255], 0.2, 1.2);
+const dropMat = new THREE.MeshStandardMaterial({ color: col([170, 205, 255]), roughness: 0.1, emissive: col([120, 170, 255]), emissiveIntensity: 0.35, transparent: true, opacity: 0.55, depthWrite: false });
 class RainCloud {
   constructor(n = 34, c = [150, 155, 172]) {
     this.root = group([0, 0, -100]);
-    const m = mat(c, 0.95, c[0] > 100 ? 0.35 : 0.12);
-    for (const [x, y, z, r] of [[-0.9, 0, 0, 0.7], [-0.2, 0.1, 0.3, 0.95], [0.7, 0, 0.15, 0.8], [1.3, 0.1, -0.1, 0.55], [0.1, -0.2, -0.2, 0.75], [-1.4, 0.05, -0.15, 0.5]])
-      sphere(r, [x, y, z], m, this.root);
+    const top = mat(c, 1.0, c[0] > 100 ? 0.3 : 0.1), bot = mat(c.map((v) => v * 0.62), 1.0, 0.05);
+    this.puffs = [];
+    for (const [x, y, z, r] of [[-0.9, 0, 0, 0.7], [-0.2, 0.1, 0.3, 0.95], [0.7, 0, 0.15, 0.8], [1.3, 0.1, -0.1, 0.55], [0.1, -0.2, -0.2, 0.75], [-1.4, 0.05, -0.15, 0.5],
+      [-0.5, 0.35, 0.45, 0.6], [0.4, 0.3, 0.55, 0.65], [1.0, -0.25, 0.25, 0.5], [-1.1, -0.25, 0.2, 0.45], [-0.4, -0.15, -0.35, 0.6], [0.8, 0.15, -0.3, 0.55]]) {
+      const p = sphere(r, [x, y, z], z < -0.05 ? bot : top, this.root, 3);
+      p.castShadow = false; this.puffs.push([p, r, rnd() * 6]);
+    }
     this.drops = []; this.off = [];
     for (let i = 0; i < n; i++) {
-      const d = box([0.035, 0.035, 0.42], [0, 0, -100], dropMat); d.castShadow = false;
+      const d = box([0.018, 0.018, 0.5], [0, 0, -100], dropMat); d.castShadow = false; d.userData.noAO = true;
       this.drops.push(d); this.off.push([uni(-1.3, 1.3), uni(-0.6, 0.6), rnd()]);
     }
   }
   place(pos, T, { s = 1, fall = 3.2, on = true, heavy = 1 } = {}) {
     if (!on) { this.root.position.set(0, 0, -100); this.drops.forEach((d) => d.position.set(0, 0, -100)); return; }
     this.root.position.set(...pos); this.root.scale.setScalar(s);
+    this.puffs.forEach(([p, r, ph]) => p.scale.setScalar(1 + 0.07 * Math.sin(T * 2.2 + ph)));
     const act = Math.floor(this.drops.length * Math.min(1, heavy));
     this.drops.forEach((d, i) => {
       if (i >= act) { d.position.set(0, 0, -100); return; }
@@ -195,23 +261,85 @@ function bolt(sd, start, length) {
     const p = pts[pts.length - 1];
     pts.push(new THREE.Vector3(p.x + (r() * 3.2 - 1.6), p.y + (r() - 0.5), p.z - (1.4 + r() * 1.2)));
   }
-  const path = new THREE.CurvePath(); for (let i = 1; i < pts.length; i++) path.add(new THREE.LineCurve3(pts[i - 1], pts[i]));
-  const m = new THREE.MeshBasicMaterial({ color: 0xfffbe0 });
-  const o = add(new THREE.Mesh(new THREE.TubeGeometry(path, pts.length * 6, 0.13, 6, false), m)); o.castShadow = false;
-  o.visible = false;
+  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 6.5, 8), fog: false });   // HDR -> Bloom
+  const o = group();
+  const tube = (ps, w) => {
+    const path = new THREE.CurvePath(); for (let i = 1; i < ps.length; i++) path.add(new THREE.LineCurve3(ps[i - 1], ps[i]));
+    const t = add(new THREE.Mesh(new THREE.TubeGeometry(path, ps.length * 6, w, 6, false), m), o); t.castShadow = false; t.receiveShadow = false; t.userData.noAO = true;
+  };
+  tube(pts, 0.14);
+  for (let b = 0; b < 4; b++) {               // Äste
+    const k = 1 + Math.floor(r() * (pts.length - 3)); const br = [pts[k].clone()];
+    const dir = r() > 0.5 ? 1 : -1, n = 2 + Math.floor(r() * 3);
+    for (let j = 0; j < n; j++) { const p = br[br.length - 1]; br.push(new THREE.Vector3(p.x + dir * (0.8 + r() * 1.6), p.y + (r() - 0.5), p.z - (0.8 + r()))); }
+    tube(br, 0.06);
+  }
+  o.visible = false; o.tip = pts[pts.length - 1];
   return o;
 }
 
+// Regenfeld um die Kamera (additiv: dunklere Farbe = schwächer)
+const RAIN_N = 900, SPLASH_N = 120;
+const rainMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.012, 0.012, 0.9),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), RAIN_N);
+rainMesh.frustumCulled = false; rainMesh.userData.noAO = true; W.add(rainMesh);
+const splashMesh = new THREE.InstancedMesh(new THREE.RingGeometry(0.7, 1.0, 20),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), SPLASH_N);
+splashMesh.frustumCulled = false; splashMesh.userData.noAO = true; W.add(splashMesh);
+const RAIN = Array.from({ length: RAIN_N }, () => [rnd(), rnd(), rnd(), 0.6 + rnd() * 0.4]);
+const SPL = Array.from({ length: SPLASH_N }, () => [rnd(), rnd(), rnd()]);
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Color();
+const _e = new THREE.Euler(0, 0.18, 0);
+function rainField(center, T, amt) {
+  const R = 14, H = 16;
+  for (let i = 0; i < RAIN_N; i++) {
+    const [a, b, ph, br] = RAIN[i];
+    if (amt <= 0 || i > RAIN_N * amt) { _s.set(0, 0, 0); _m.compose(_p.set(0, 0, -100), _q, _s); rainMesh.setMatrixAt(i, _m); continue; }
+    const k = (T * 1.6 * (0.8 + br * 0.4) + ph) % 1;
+    const z = H * (1 - k);
+    _p.set(center[0] + (a - 0.5) * 2 * R + z * 0.18, center[1] + (b - 0.5) * 2 * R, z);
+    _q.setFromEuler(_e); _s.set(1, 1, 1);
+    _m.compose(_p, _q, _s); rainMesh.setMatrixAt(i, _m);
+    rainMesh.setColorAt(i, _c.setRGB(0.35 * br, 0.42 * br, 0.55 * br));
+  }
+  for (let i = 0; i < SPLASH_N; i++) {
+    const [a, b, ph] = SPL[i];
+    const k = (T * 2.5 + ph) % 1;
+    const on = amt > 0 && i < SPLASH_N * amt;
+    _p.set(center[0] + (a - 0.5) * 16, center[1] + (b - 0.5) * 16, on ? 0.2 : -100);
+    _s.setScalar(on ? 0.05 + k * 0.35 : 0); _q.identity();
+    _m.compose(_p, _q, _s); splashMesh.setMatrixAt(i, _m);
+    splashMesh.setColorAt(i, _c.setScalar(0.5 * (1 - k)));
+  }
+  rainMesh.instanceMatrix.needsUpdate = true; splashMesh.instanceMatrix.needsUpdate = true;
+  if (rainMesh.instanceColor) rainMesh.instanceColor.needsUpdate = true;
+  if (splashMesh.instanceColor) splashMesh.instanceColor.needsUpdate = true;
+}
+
 // ---------------------------------------------------------------- Welt
+const WET = [], GLOW = [];
 function buildTown() {
   box([400, 400, 0.1], [0, 0, -0.05], [110, 190, 95], null, 0, { rough: 0.95 });
-  box([200, 7, 0.06], [0, 7, 0], [75, 75, 85], null, 0, { rough: 0.85 });
+  const road = new THREE.MeshStandardMaterial({ color: col([62, 62, 72]), roughness: 0.85 }); WET.push(road);
+  box([200, 7, 0.06], [0, 7, 0], road);
   for (let x = -100; x < 100; x += 6) box([2.5, 0.22, 0.02], [x, 7, 0.04], [245, 245, 245]);
-  box([200, 4, 0.2], [0, 1.5, 0.05], [205, 205, 210], null, 0, { rough: 0.85 });
-  box([200, 4, 0.2], [0, 12.5, 0.05], [205, 205, 210], null, 0, { rough: 0.85 });
+  const walk = new THREE.MeshStandardMaterial({ color: col([200, 200, 205]), roughness: 0.85 }); WET.push(walk);
+  box([200, 4, 0.2], [0, 1.5, 0.05], walk);
+  box([200, 4, 0.2], [0, 12.5, 0.05], walk);
+  for (let x = -100; x < 100; x += 2) box([0.04, 4, 0.01], [x, 1.5, 0.155], [170, 170, 178]);
+  // Straßenlaternen hinter dem Gehweg
+  const pole = mat([45, 50, 60], 0.4);
+  const bulb = new THREE.MeshStandardMaterial({ color: col([255, 220, 150]), emissive: col([255, 200, 120]), emissiveIntensity: 1 }); GLOW.push([bulb, 0.5, 3.2]);
+  for (const lx of [-57, -39, -21, -3, 15, 33, 99]) {
+    cyl(0.09, 4.6, [lx, -1.0, 2.3], pole, 10);
+    box([0.1, 0.9, 0.1], [lx, -0.6, 4.55], pole);
+    sphere(0.22, [lx, -0.15, 4.4], bulb, null, 2).castShadow = false;
+    cone(0.32, 0.25, [lx, -0.15, 4.62], pole, 12);
+  }
   const cols = [[235, 120, 110], [130, 175, 235], [250, 210, 120], [175, 135, 215], [130, 210, 170], [245, 160, 90]];
   const roofs = [[95, 70, 80], [70, 70, 95], [130, 60, 50]];
-  const win = mat([255, 240, 190], 0.3, 0.5);
+  const win = new THREE.MeshStandardMaterial({ color: col([255, 240, 190]), roughness: 0.3, emissive: col([255, 220, 150]), emissiveIntensity: 0.5 });
+  GLOW.push([win, 0.35, 0.8]);
   let i = 0;
   for (let x = -60; x <= 60; x += 9, i++) {
     if (x >= 52 && x <= 88) continue;
@@ -288,12 +416,12 @@ function buildClass() {
 // ---------------------------------------------------------------- Umgebung
 const lerp = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 const ease = (p) => { p = Math.max(0, Math.min(1, p)); return p * p * (3 - 2 * p); };
-const DAY = { low: [175, 215, 255], high: [70, 140, 250], hemi: 1.1, sun: 2.6, sunCol: [255, 245, 225] };
-const GLOOMY = { low: [165, 172, 190], high: [110, 125, 150], hemi: 0.95, sun: 1.0, sunCol: [235, 240, 255] };
-const DUSK = { low: [120, 90, 130], high: [40, 40, 80], hemi: 0.45, sun: 0.35, sunCol: [255, 190, 160] };
-const STORM = { low: [75, 75, 100], high: [25, 25, 45], hemi: 0.35, sun: 0.15, sunCol: [190, 200, 255] };
-const mixEnv = (a, b, k) => ({ low: lerp(a.low, b.low, k), high: lerp(a.high, b.high, k), hemi: a.hemi + (b.hemi - a.hemi) * k,
-  sun: a.sun + (b.sun - a.sun) * k, sunCol: lerp(a.sunCol, b.sunCol, k) });
+// night: 0..1 (Lampen/Fenster), wet: 0..1 (nasse Straße), tint: Farbstich
+const DAY = { low: [185, 220, 255], high: [60, 130, 245], hemi: 0.9, sun: 3.0, sunCol: [255, 238, 210], night: 0, wet: 0, tint: [1.03, 1.0, 0.96], fog: 150 };
+const GLOOMY = { low: [160, 168, 186], high: [100, 115, 140], hemi: 0.85, sun: 0.9, sunCol: [225, 235, 255], night: 0.3, wet: 0.5, tint: [0.96, 0.99, 1.05], fog: 80 };
+const DUSK = { low: [150, 95, 120], high: [40, 40, 85], hemi: 0.4, sun: 0.8, sunCol: [255, 160, 110], night: 0.7, wet: 0, tint: [1.05, 0.95, 1.0], fog: 90 };
+const STORM = { low: [70, 72, 98], high: [18, 20, 38], hemi: 0.3, sun: 0.12, sunCol: [180, 195, 255], night: 1, wet: 1, tint: [0.9, 0.97, 1.1], fog: 55 };
+const mixEnv = (a, b, k) => Object.fromEntries(Object.keys(a).map((n) => [n, Array.isArray(a[n]) ? lerp(a[n], b[n], k) : a[n] + (b[n] - a[n]) * k]));
 
 // ---------------------------------------------------------------- Aufbau
 let S = null;
@@ -330,7 +458,13 @@ function shot(name, p, T, lt) {
   bolts.forEach((b) => (b.visible = false));
   sparks.forEach((s) => s.position.set(0, 0, -100)); sweat.position.set(0, 0, -100);
   const e = ease(p);
-  let env = DAY, flash = 0, lens = 32, camL, tgtL;
+  let env = DAY, flash = 0, lens = 32, camL, tgtL, rain = 0, boltTip = null;
+  const strike = (t0, w, b) => {           // Blitz mit Doppel-Flackern
+    const q = (p - t0) / w; if (q < 0 || q > 1) return;
+    const f = Math.max(0, 1 - q * 3.5) + 0.8 * Math.max(0, 1 - Math.abs(q - 0.45) * 7);
+    if (f > flash) flash = f;
+    if (q < 0.3 || (q > 0.35 && q < 0.6)) { bolts[b].visible = true; boltTip = bolts[b].tip; }
+  };
   C.street.forEach((c) => c.anim(T)); C.umb.forEach((c) => c.anim(T)); C.crowd.forEach((c) => c.anim(T));
   C.teacher.anim(T); C.heroK.anim(T);
   W.updateMatrixWorld(true);
@@ -371,8 +505,8 @@ function shot(name, p, T, lt) {
     else {
       camL = lerp([70, 5.5, 1.6], [70, 4.4, 1.4], e); tgtL = [h[0], h[1], h[2] + 1.8];
       storm.place([h[0], h[1], h[2] + 3.4], T, { s: 2.0, fall: 2.4, heavy: 0.8 });
-      env = STORM;
-      [0.15, 0.55].forEach((t0, k) => { if (p > t0 && p < t0 + 0.14) { bolts[k].visible = true; flash = 1 - (p - t0) / 0.14; } });
+      env = mixEnv(GLOOMY, STORM, ease(lt / 0.25)); rain = ease(lt / 0.3);
+      strike(0.08, 0.3, 0); strike(0.6, 0.25, 1);
     }
   } else if (name === "umbrellas") {
     camL = lerp([-44, 17, 6.5], [-40, 14, 5.0], e); tgtL = lerp([-42, 1.5, 3.0], [-40.5, 1.5, 3.2], e);
@@ -385,29 +519,58 @@ function shot(name, p, T, lt) {
       camL = lerp([27.5, 8.5, 1.3], [25.6, 5.2, 2.0], e); tgtL = [h[0], h[1], h[2] - 0.3];
       sparks.forEach((s, i) => { const a = T * 1.6 + (i * 2 * PI) / sparks.length;
         s.position.set(h[0] + Math.cos(a) * 1.6, h[1] + Math.sin(a) * 0.8, h[2] - 0.6 + Math.sin(a * 2 + T * 3) * 0.6); });
-    } else { camL = lerp([25.0, 4.8, 2.4], [25.0, 4.0, 2.5], e); tgtL = [h[0], h[1], h[2] + 0.3]; env = mixEnv(DAY, DUSK, e); }
+    } else { camL = lerp([25.0, 4.8, 2.4], [25.0, 4.0, 2.5], e); tgtL = [h[0], h[1], h[2] + 0.3]; env = mixEnv(DAY, DUSK, e); rain = 0.12 * e; }
   } else if (name === "hero_no") {
     const h = C.heroK.head();
     camL = lerp([203.8, 4.6, 2.5], [203.5, 3.9, 2.6], e); tgtL = h;
     const k = (T * 1.2) % 1; sweat.position.set(h[0] + 0.55, h[1] - 0.3, h[2] + 0.25 - k * 0.6);
   } else if (name === "final") {
     const H = C.hero; H.setFace("shock"); H.anim(T); W.updateMatrixWorld(true); const h = H.head();
-    camL = lerp([25, 7.5, 2.0], [25, 15, 4], e); tgtL = lerp([h[0], h[1], h[2] + 1], [h[0], h[1], h[2] + 5], e);
-    storm.place([h[0], h[1], h[2] + 3.2 + e * 2.5], T, { s: 1.6 + e * 3.0, fall: 2.6 });
-    env = STORM; lens = 28;
-    [[0.08, 2], [0.5, 3]].forEach(([t0, b]) => { if (p > t0 && p < t0 + 0.12) { bolts[b].visible = true; flash = 1 - (p - t0) / 0.12; } });
+    camL = lerp([25, 7.0, 2.2], [25, 17, 3.2], e); tgtL = lerp([h[0], h[1], h[2] + 0.8], [h[0], h[1], h[2] + 2.6], e);
+    storm.place([h[0], h[1], h[2] + 3.4 + e * 1.6], T, { s: 1.6 + e * 1.8, fall: 2.6 });
+    env = STORM; lens = 28; rain = 1;
+    strike(0.06, 0.18, 2); strike(0.48, 0.16, 3);
   }
 
-  // Licht + Kamera
+  // Licht
   setSky(env.low, env.high);
-  hemi.intensity = env.hemi + 2.0 * flash;
-  sun.intensity = env.sun + 3.0 * flash;
+  scene.fog.color.setRGB(...env.low.map((v) => v / 255)).convertSRGBToLinear();
+  scene.fog.near = env.fog * 0.3; scene.fog.far = env.fog;
+  hemi.intensity = env.hemi + 0.7 * flash;
+  hemi.color.setRGB(1, 1, 1).lerp(new THREE.Color(0.75, 0.82, 1.0), env.night);
+  sun.intensity = env.sun + 1.4 * flash;
   sun.color = col(env.sunCol.map(Math.round));
+  scene.environmentIntensity = 0.2 + 0.25 * (1 - env.night);
+  WET.forEach((m) => (m.roughness = 0.85 - 0.62 * env.wet));
+  WET[1].color.copy(col([200, 200, 205]).multiplyScalar(1 - 0.35 * env.wet));
+  WET[0].color.copy(col([62, 62, 72]).multiplyScalar(1 - 0.4 * env.wet));
+  GLOW.forEach(([m, lo, hi]) => (m.emissiveIntensity = lo + (hi - lo) * env.night));
+  bloom.strength = 0.3 + 0.35 * env.night + 0.25 * flash;
+  boltLight.intensity = boltTip ? 70 * flash : 0;
+  if (boltTip) boltLight.position.copy(toThree([boltTip.x, boltTip.y, boltTip.z + 2]));
+  rainField(tgtL, T, rain);
+  rainMesh.visible = splashMesh.visible = rain > 0;
+
+  // Kamera: Handkamera-Wackeln, Blitz-Schütteln, Punch auf betonten Wörtern
+  let punch = 0;
+  for (const ws of PUNCH) { const d = T - ws; if (d >= 0 && d < 0.6) punch = Math.max(punch, Math.exp(-d / 0.16)); }
+  lens *= 1 + 0.14 * punch;
+  const n1 = (f, o) => Math.sin(T * f + o) * 0.6 + Math.sin(T * f * 2.31 + o * 1.7) * 0.4;
+  const hand = 0.035, shake = 0.22 * flash;
+  const off = [n1(1.3, 1) * hand + n1(23, 2) * shake, n1(1.1, 4) * hand * 0.5, n1(1.7, 7) * hand + n1(27, 5) * shake];
   const tg = toThree(tgtL);
-  cam.position.copy(toThree(camL)); cam.lookAt(tg);
+  cam.position.copy(toThree(camL.map((v, i) => v + off[i]))); cam.lookAt(tg);
+  cam.rotateZ(n1(0.9, 3) * 0.012 + n1(31, 9) * 0.03 * flash);
   cam.fov = (2 * Math.atan(12 / lens) * 180) / PI; cam.updateProjectionMatrix();
   sun.target.position.copy(tg); sun.position.copy(tg).add(new THREE.Vector3(18, 30, 14));
-  document.getElementById("flash").style.opacity = (flash * 0.55).toFixed(3);
+
+  // Grading
+  const U = grade.uniforms;
+  U.time.value = T; U.flash.value = flash * 0.3; U.ca.value = 0.6 * flash + 0.25 * punch;
+  U.whoosh.value = Math.max(0, 1 - lt / 0.14) * (name === "town_rain" ? 0 : 1);
+  U.tint.value.set(...env.tint);
+  U.vig.value = 0.3 + 0.25 * env.night;
+  document.getElementById("flash").style.opacity = 0;
 }
 
 function segAt(t) {
@@ -418,7 +581,7 @@ function render(t) {
   if (!S) return;
   const sg = segAt(t), lt = Math.max(0, t - sg.t0);
   shot(sg.sc, lt / sg.dur, t, lt);
-  renderer.render(scene, cam);
+  composer.render();
 }
 window.__hf = window.__hf || {};
 window.__hf.buildReady = window.__hf.buildReady || {};
