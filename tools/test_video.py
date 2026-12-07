@@ -346,14 +346,13 @@ def noise(n, smooth):
     return np.convolve(x, np.ones(smooth) / smooth, mode="same")
 
 # ---------------------------------------------------------------- Main
-def main(out):
-    # Timeline bauen
+def build_timeline():
+    """Stimme + Timing + Mix. Gibt (segs, total, wav_pfad) zurück."""
     segs, voice_parts, T = [], [], 0.25
     for i, (text, sc, z0, z1, emph) in enumerate(SCRIPT):
         if text:
             v = tts(text, i)
             dur = len(v) / SR + 0.18
-            words = [w.strip(".,:?!") for w in text.split()]
             words = [w for w in text.replace("...", "… ").split()]
             clean = [w.strip(".,:!") for w in words]
             L = sum(len(w) + 2 for w in clean)
@@ -376,7 +375,6 @@ def main(out):
         s = int(t0 * SR); voice[s:s + len(v)] += v[: n - s]
     voice /= max(1e-6, np.abs(voice).max())
     mus = synth_music(n) * 0.33
-    rain = noise(n, 6) * 0.0
     sfx = np.zeros(n, np.float32)
     rn = noise(n, 4)
     for sg in segs:
@@ -395,7 +393,10 @@ def main(out):
     with wave.open(wav, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((mix * 32767).astype(np.int16).tobytes())
+    return segs, total, wav
 
+def main(out):
+    segs, total, wav = build_timeline()
     # Video rendern
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                            "-r", str(FPS), "-i", "-", "-i", wav, "-af", "loudnorm=I=-14:TP=-1.5",
@@ -417,7 +418,6 @@ def main(out):
         p = min(1, lt / sg["dur"])
         p = p * p * (3 - 2 * p)
         z = sg["z0"] + (sg["z1"] - sg["z0"]) * p
-        cw, ch = CW / (1.2 * z) * 1.2, CH / (1.2 * z) * 1.2
         cw, ch = CW / z, CH / z
         cx, cy = CW / 2, CH / 2 + 40 * (z - 1)
         im = im.crop((int(cx - cw / 2), int(cy - ch / 2), int(cx + cw / 2), int(cy + ch / 2))).resize((W, H), Image.BILINEAR)
